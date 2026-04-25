@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Activity, Dumbbell, History, Home, PlusSquare } from "lucide-react";
+import { Activity, Dumbbell, History, Home, LogIn, PlusSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ReactNode } from "react";
 
@@ -39,6 +39,13 @@ export function Shell({ children }: { children: ReactNode }) {
                 <span className="hidden sm:inline">{item.label}</span>
               </Link>
             ))}
+            <Link
+              href="/login"
+              className="ml-1 md:ml-2 flex items-center gap-2 rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/20"
+            >
+              <LogIn className="h-4 w-4" />
+              <span className="hidden sm:inline">Sign in</span>
+            </Link>
           </nav>
         </div>
       </header>

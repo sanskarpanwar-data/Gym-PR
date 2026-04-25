@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -9,10 +9,22 @@ import MuscleDetail from "@/pages/MuscleDetail";
 import Exercises from "@/pages/Exercises";
 import LogPr from "@/pages/LogPr";
 import History from "@/pages/History";
+import Login from "@/pages/Login";
 
 const queryClient = new QueryClient();
 
 function Router() {
+  const [location] = useLocation();
+  const isAuthRoute = location === "/login";
+
+  if (isAuthRoute) {
+    return (
+      <Switch>
+        <Route path="/login" component={Login} />
+      </Switch>
+    );
+  }
+
   return (
     <Shell>
       <Switch>
