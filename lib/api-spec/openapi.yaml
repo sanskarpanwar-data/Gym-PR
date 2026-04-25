@@ -3,20 +3,27 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Gym PR tracker API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: muscles
+    description: Muscle group catalog and stats
+  - name: exercises
+    description: Exercise catalog
+  - name: prs
+    description: Personal records (PRs) tracking
+  - name: stats
+    description: Summary stats and feeds
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +31,215 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /muscles:
+    get:
+      operationId: listMuscles
+      tags: [muscles]
+      summary: List all muscle groups
+      description: Returns the catalog of muscle groups (ids match SVG paths).
+      responses:
+        "200":
+          description: List of muscles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Muscle"
+
+  /muscles/stats:
+    get:
+      operationId: listMuscleStats
+      tags: [muscles, stats]
+      summary: PR stats per muscle group
+      description: Per-muscle aggregates (PR count, best lift, latest PR date).
+      responses:
+        "200":
+          description: Muscle stats list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MuscleStat"
+
+  /muscles/{muscleId}:
+    get:
+      operationId: getMuscleDetail
+      tags: [muscles]
+      summary: Get a muscle and its exercises and recent PRs
+      parameters:
+        - in: path
+          name: muscleId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Muscle detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MuscleDetail"
+        "404":
+          description: Not found
+
+  /exercises:
+    get:
+      operationId: listExercises
+      tags: [exercises]
+      summary: List exercises
+      parameters:
+        - in: query
+          name: muscleId
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Exercises list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Exercise"
+    post:
+      operationId: createExercise
+      tags: [exercises]
+      summary: Create an exercise
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExerciseInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exercise"
+
+  /exercises/{exerciseId}:
+    delete:
+      operationId: deleteExercise
+      tags: [exercises]
+      summary: Delete an exercise (and its PRs)
+      parameters:
+        - in: path
+          name: exerciseId
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /prs:
+    get:
+      operationId: listPrs
+      tags: [prs]
+      summary: List PRs
+      parameters:
+        - in: query
+          name: muscleId
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: exerciseId
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+      responses:
+        "200":
+          description: PR list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Pr"
+    post:
+      operationId: createPr
+      tags: [prs]
+      summary: Log a new PR
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePrInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pr"
+
+  /prs/recent:
+    get:
+      operationId: listRecentPrs
+      tags: [prs, stats]
+      summary: Recent PR feed
+      parameters:
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: Recent PRs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Pr"
+
+  /prs/{prId}:
+    delete:
+      operationId: deletePr
+      tags: [prs]
+      summary: Delete a PR
+      parameters:
+        - in: path
+          name: prId
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /summary:
+    get:
+      operationId: getSummary
+      tags: [stats]
+      summary: Dashboard summary
+      description: Totals and top-line stats for the dashboard.
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Summary"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +247,169 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    Muscle:
+      type: object
+      properties:
+        id:
+          type: string
+          description: SVG-path-friendly id, e.g. "chest", "biceps_left"
+        name:
+          type: string
+        group:
+          type: string
+          description: Higher-level grouping like "upper", "lower", "core"
+        side:
+          type: string
+          enum: [front, back, both]
+      required: [id, name, group, side]
+
+    MuscleStat:
+      type: object
+      properties:
+        muscleId:
+          type: string
+        muscleName:
+          type: string
+        prCount:
+          type: integer
+        exerciseCount:
+          type: integer
+        bestWeight:
+          type: number
+          nullable: true
+        bestExerciseName:
+          type: string
+          nullable: true
+        latestPrDate:
+          type: string
+          format: date-time
+          nullable: true
+      required: [muscleId, muscleName, prCount, exerciseCount]
+
+    MuscleDetail:
+      type: object
+      properties:
+        muscle:
+          $ref: "#/components/schemas/Muscle"
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/Exercise"
+        recentPrs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Pr"
+        stat:
+          $ref: "#/components/schemas/MuscleStat"
+      required: [muscle, exercises, recentPrs, stat]
+
+    Exercise:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        muscleId:
+          type: string
+        muscleName:
+          type: string
+        prCount:
+          type: integer
+        bestWeight:
+          type: number
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, name, muscleId, muscleName, prCount, createdAt]
+
+    CreateExerciseInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        muscleId:
+          type: string
+      required: [name, muscleId]
+
+    Pr:
+      type: object
+      properties:
+        id:
+          type: string
+        exerciseId:
+          type: string
+        exerciseName:
+          type: string
+        muscleId:
+          type: string
+        muscleName:
+          type: string
+        weight:
+          type: number
+        reps:
+          type: integer
+          minimum: 1
+        unit:
+          type: string
+          enum: [kg, lb]
+        notes:
+          type: string
+          nullable: true
+        performedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, exerciseId, exerciseName, muscleId, muscleName, weight, reps, unit, performedAt, createdAt]
+
+    CreatePrInput:
+      type: object
+      properties:
+        exerciseId:
+          type: string
+        weight:
+          type: number
+          minimum: 0
+        reps:
+          type: integer
+          minimum: 1
+        unit:
+          type: string
+          enum: [kg, lb]
+        notes:
+          type: string
+          maxLength: 500
+        performedAt:
+          type: string
+          format: date-time
+      required: [exerciseId, weight, reps, unit]
+
+    Summary:
+      type: object
+      properties:
+        totalPrs:
+          type: integer
+        totalExercises:
+          type: integer
+        musclesTrained:
+          type: integer
+        topMuscleId:
+          type: string
+          nullable: true
+        topMuscleName:
+          type: string
+          nullable: true
+        heaviestPr:
+          $ref: "#/components/schemas/Pr"
+          nullable: true
+        latestPr:
+          $ref: "#/components/schemas/Pr"
+          nullable: true
+      required: [totalPrs, totalExercises, musclesTrained]
